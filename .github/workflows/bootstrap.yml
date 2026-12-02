@@ -19,11 +19,16 @@ jobs:
     container:
       image: registry.fedoraproject.org/fedora-minimal:${{ matrix.version }}
       options: --cap-add=SYS_ADMIN --privileged
+    defaults:
+      run:
+        shell: bash
+    env:
+      GLOBIGNORE: "*-debuginfo-*.rpm:*-debugsource-*.rpm"
     steps:
       - name: Install repositories
         run: |
           dnf5 swap -y --setopt=install_weak_deps=False systemd-standalone-sysusers systemd
-          dnf5 install -y --setopt=install_weak_deps=False curl wget git-core openssl-devel cargo podman fuse-overlayfs dnf5-plugins rpmbuild
+          dnf5 install -y --setopt=install_weak_deps=False curl wget git-core openssl-devel cargo podman fuse-overlayfs dnf5-plugins rpmbuild lld
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +52,7 @@ jobs:
           dnf5 install -y ./anda-build/rpm/rpms/anda-*.rpm
 
       - name: Install build dependencies
-        run: dnf5 builddep -y anda/terra/{mock-configs,srpm-macros,appstream-helper,cli-tools,oglyad}/*.spec anda/{buildsys/anda,tools/subatomic,tools/cargo4rpm}/*.spec
+        run: dnf5 builddep -y anda/terra/{mock-configs,srpm-macros,appstream-helper,cli-tools}/*.spec anda/{buildsys/anda,tools/subatomic,tools/cargo4rpm}/*.spec anda/langs/haskell/ghc-rozbir/*.spec
 
       - name: Install Anda
         run: |
@@ -63,7 +68,7 @@ jobs:
           anda build -D "vendor Terra" -rrpmbuild anda/terra/mock-configs/pkg
 
       - name: Build cargo4rpm
-        run: anda build -D "vendor Terra" -rrpmbuild anda/tools/cargo4rpm
+        run: anda build -D "vendor Terra" -rrpmbuild anda/tools/cargo4rpm/pkg
 
       - name: Build terra-cli-tools
         run: anda build -D "vendor Terra" -rrpmbuild anda/terra/cli-tools/pkg
@@ -79,16 +84,23 @@ jobs:
       - name: Build terra-appstream-helper
         run: anda build -D "vendor Terra" -rrpmbuild anda/terra/appstream-helper/pkg
 
-      - name: Build terra-scripts
-        run: anda build -D "vendor Terra" -rrpmbuild anda/terra/terra-scripts/pkg
+      - name: Build terra-cli-tools
+        run: anda build -D "vendor Terra" -rrpmbuild anda/terra/cli-tools/pkg
+
+      - name: Build and install rozbir
+        run: |
+          anda build -D "vendor Terra" -rrpmbuild anda/langs/haskell/ghc-rozbir/pkg
+          dnf5 install -y ./anda-build/rpm/rpms/ghc-rozbir*.rpm
 
       - name: Build oglyad
-        run: anda build -D "vendor Terra" -rrpmbuild anda/terra/oglyad/pkg
+        run: |
+          dnf5 builddep -y anda/terra/oglyad/*.spec
+          anda build -D "vendor Terra" -rrpmbuild anda/terra/oglyad/pkg
 
       - name: Build Subatomic
         run: anda build -D "vendor Terra" -rrpmbuild anda/tools/subatomic/pkg
       - name: Install satm
-        run: dnf5 install -y ./anda-build/rpm/rpms/satm-1.*.rpm
+        run: dnf5 install -y ./anda-build/rpm/rpms/subatomic-cli*.rpm
 
       - name: Tidy up output directory
         run: rmdir anda-build/rpm/rpms/{noarch,aarch64,x86_64} | true
@@ -96,7 +108,7 @@ jobs:
       - name: Upload packages to subatomic
         run: |
           staging="${{ matrix.staging == 'staging' && 'staging-' || '' }}"
-          satm repo upload \
+          subatomic repo upload \
             ${staging}terra${{ matrix.version }} \
             anda-build/rpm/rpms/*
         env:
@@ -106,7 +118,7 @@ jobs:
       - name: Upload source packages to subatomic
         run: |
           staging="${{ matrix.staging == 'staging' && 'staging-' || '' }}"
-          satm repo upload \
+          subatomic repo upload \
             ${staging}terra${{ matrix.version }}-source \
             anda-build/rpm/srpm/*
         env:
