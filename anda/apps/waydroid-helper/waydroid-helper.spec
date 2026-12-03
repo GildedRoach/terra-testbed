@@ -3,7 +3,7 @@
 
 Name:           waydroid-helper
 Version:        0.2.9
-Release:        1%?dist
+Release:        1%{?dist}
 Summary:        User-friendly way to configure Waydroid and install extensions
 License:        GPL-3.0-or-later
 URL:            https://github.com/waydroid-helper/waydroid-helper

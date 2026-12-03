@@ -1,6 +1,6 @@
-%global commit 490462c6daf3dcd9041f2e0ce4749501fd6fb94c
+%global commit 8f382a0583daed2d8f0e5e43e7c4384fa31b2304
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global commitdate 20261201
+%global commitdate 20261203
 %global ver 1.1.5
 
 %global toolchain clang
